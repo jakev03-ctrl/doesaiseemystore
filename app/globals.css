@@ -1725,3 +1725,62 @@ html[data-theme="dark"] .chat-demo { background: rgba(26, 34, 88, 0.85); box-sha
 /* Keep the big title the same size and on one line, as it is now */
 .hero h1 { letter-spacing: -0.035em; }
 @media (min-width: 1100px) { .hero h1 { white-space: nowrap; } }
+
+/* =====================================================================
+   v62: Outreach page (owner only): "Create email" and the outreach list
+   ===================================================================== */
+.admin-nav { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); }
+.admin-nav a { padding: 7px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--soft); text-decoration: none; }
+.admin-nav a.on { background: #fff; color: #1a2050; font-weight: 600; }
+html[data-theme="light"] .admin-nav a.on { background: var(--accent); color: #fff; }
+.outreach { padding: 22px; }
+.outreach input, .outreach textarea { width: 100%; font: inherit; font-size: 14px; }
+.outreach textarea { resize: vertical; line-height: 1.5; }
+.ostep { display: flex; align-items: center; gap: 12px; margin: 22px 0 12px; }
+.ostep:first-child { margin-top: 0; }
+.ostep b { font-size: 15px; }
+.ostep em { font-style: normal; margin-left: auto; font-size: 13px; color: var(--muted); }
+.onum { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--accent); }
+.onum.done { background: #2fbf7f; }
+.orow { display: flex; gap: 10px; }
+.orow button { white-space: nowrap; }
+.ogrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.ogrid label, .omail label { display: block; }
+.ogrid label > span, .omail label > span { display: block; font-size: 12.5px; font-weight: 500; color: var(--soft); margin-bottom: 5px; }
+.ogrid .wide { grid-column: 1 / -1; }
+.ofound { color: #3ecf8e; font-size: 12.5px; font-weight: 500; }
+.owarn-t { color: #f3b64c; font-weight: 500; }
+html[data-theme="light"] .owarn-t { color: #b46a00; }
+html[data-theme="light"] .ofound { color: #138a55; }
+.owarn { margin: 10px 0; padding: 10px 14px; border-radius: 10px; font-size: 14px; background: rgba(243, 182, 76, 0.12); border: 1px solid rgba(243, 182, 76, 0.35); }
+.ocheck { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13.5px; color: var(--soft); }
+.ocheck input { width: auto; }
+.oprog { height: 6px; border-radius: 9px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 4px 0 8px; }
+.oprog i { display: block; height: 100%; background: linear-gradient(90deg, #91a2ff, #3ecf8e); transition: width 1s linear; }
+.omail { display: grid; gap: 10px; }
+.omail textarea { min-height: 380px; }
+.oacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.oacts .ogo { margin-left: auto; }
+.ocounts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.ocounts > div { padding: 10px 14px; border-radius: 12px; background: var(--field); border: 1px solid var(--field-line); font-size: 12px; color: var(--muted); }
+.ocounts b { display: block; font-size: 20px; color: var(--ink); }
+.ocounts button { margin-left: auto; }
+.oadd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.otable { overflow-x: auto; }
+.otable table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.otable th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--glass-line); }
+.otable td { padding: 10px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.orow-sub { display: block; }
+.otick { width: 18px !important; height: 18px; accent-color: #2fbf7f; }
+.onote { min-width: 140px; padding: 6px 9px !important; font-size: 13px !important; }
+.oend { white-space: nowrap; text-align: right; }
+.small-btn { padding: 6px 10px !important; font-size: 13px !important; margin-left: 4px; }
+.ofollow td { background: rgba(255, 255, 255, 0.03); }
+.ofollow textarea { margin-top: 6px; }
+@media (max-width: 700px) { .ogrid, .oadd { grid-template-columns: 1fr; } .orow { flex-direction: column; } .ostep em { display: none; } }
+.outreach .ocheck { display: flex !important; flex-direction: row; justify-content: flex-start; text-align: left; font-weight: 400; }
+.outreach .ogrid textarea { min-height: 0 !important; height: auto; }
+.otable table { font-size: 13.5px; }
+.otable td.small { overflow-wrap: anywhere; min-width: 170px; max-width: 230px; }
+.otable td:nth-child(2) { white-space: nowrap; }
+.onote { min-width: 110px; }

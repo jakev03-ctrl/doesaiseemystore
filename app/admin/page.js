@@ -159,7 +159,12 @@ export default async function Admin({ searchParams }) {
         <a href="/" className="logo">
           DoesAI<b>See</b>MyStore
         </a>
-        <span className="tag">Owner stats · only you can see this</span>
+        <nav className="admin-nav">
+          <a href="/admin" className="on">
+            Stats
+          </a>
+          <a href="/admin/outreach">Outreach</a>
+        </nav>
       </header>
 
       {hasDatabase ? (
