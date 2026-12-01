@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import AdminLogin from "../../components/AdminLogin";
 import { OWNER_COOKIE, isOwner } from "../../../lib/limits";
 import { loadList } from "../../../lib/outreach";
 import OutreachTool from "../../components/OutreachTool";
@@ -10,7 +10,7 @@ export const metadata = { title: "Outreach | DoesAISeeMyStore", robots: { index:
 
 export default async function Outreach() {
   const jar = await cookies();
-  if (!isOwner(jar.get(OWNER_COOKIE)?.value)) notFound();
+  if (!isOwner(jar.get(OWNER_COOKIE)?.value)) return <AdminLogin />;
   const list = await loadList().catch(() => []);
 
   return (
@@ -24,6 +24,7 @@ export default async function Outreach() {
           <a href="/admin/outreach" className="on">
             Outreach
           </a>
+          <a href="/api/owner?logout=1">Sign out</a>
         </nav>
       </header>
 

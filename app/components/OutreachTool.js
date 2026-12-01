@@ -14,6 +14,38 @@ function when(iso) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The full check (the same one as the homepage form, as "a competitor's" store). Returns the report id.
+export async function runFullCheck({ url, category, location, extra }) {
+  const res = await fetch("/api/scan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, category, location, extra, mode: "rival" }),
+  });
+  const start = await res.json().catch(() => ({}));
+  if (!res.ok && !start.job) throw new Error(start.error || "The check didn't start. Please try again.");
+  let id = start.id || "";
+  while (!id) {
+    await pause(3000);
+    const s = await (await fetch(`/api/scan?job=${start.job}`)).json().catch(() => ({}));
+    if (s.status === "done") id = s.report?.id;
+    else if (s.status === "error" || s.status === "missing") throw new Error(s.error || "The check didn't finish. Please try again.");
+  }
+  return id;
+}
+
+// The quick outreach check (4 shopper questions). Returns its id.
+async function runQuickCheck(input) {
+  const { job } = await api({ action: "check", ...input });
+  for (;;) {
+    await pause(3000);
+    const s = await api({ action: "job", job });
+    if (s.status === "done") return s.quickId;
+    if (s.status === "error") throw new Error(s.error || "The check didn't finish. Please try again.");
+  }
+}
+
 export function mailto(to, subject, body) {
   return `mailto:${encodeURIComponent(to || "")}?subject=${encodeURIComponent(subject || "")}&body=${encodeURIComponent(String(body || "").replace(/\n/g, "\r\n"))}`;
 }
@@ -57,6 +89,7 @@ export default function OutreachTool() {
   const [withLink, setWithLink] = useState(false);
   const [error, setError] = useState("");
   const [reportId, setReportId] = useState("");
+  const [quickId, setQuickId] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [mail, setMail] = useState(null); // { to, subject, body, points }
   const timer = useRef(null);
@@ -85,23 +118,17 @@ export default function OutreachTool() {
     clearInterval(timer.current);
     timer.current = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
     try {
-      // The same check as the homepage form, run as "a competitor's" store (we're checking someone else's).
-      const res = await fetch("/api/scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: d.url || url, category: d.category, location: d.location, extra: d.extra, mode: "rival" }),
-      });
-      const start = await res.json().catch(() => ({}));
-      if (!res.ok && !start.job) throw new Error(start.error || "The check didn't start. Please try again.");
-      let id = start.id || "";
-      while (!id) {
-        await new Promise((r) => setTimeout(r, 3000));
-        const s = await (await fetch(`/api/scan?job=${start.job}`)).json().catch(() => ({}));
-        if (s.status === "done") id = s.report?.id;
-        else if (s.status === "error" || s.status === "missing") throw new Error(s.error || "The check didn't finish. Please try again.");
+      const input = { url: d.url || url, store: d.storeName, category: d.category, location: d.location, extra: d.extra };
+      // With the link in the email they need a real report, so that runs the full check. Otherwise the quick one.
+      if (withLink) {
+        const id = await runFullCheck(input);
+        setReportId(id);
+        await write({ reportId: id }, []);
+      } else {
+        const id = await runQuickCheck(input);
+        setQuickId(id);
+        await write({ quickId: id }, []);
       }
-      setReportId(id);
-      await write(id, []);
     } catch (e) {
       setError(e.message);
       setStage("found");
@@ -110,11 +137,11 @@ export default function OutreachTool() {
     }
   }
 
-  async function write(id = reportId, avoid = []) {
+  async function write(ids, avoid = []) {
     setError("");
     setStage("writing");
     try {
-      const data = await api({ action: "write", reportId: id, store: d.storeName, contactName: d.contactName, liked: d.liked, withLink, avoid });
+      const data = await api({ action: "write", ...ids, store: d.storeName, contactName: d.contactName, liked: d.liked, withLink, avoid });
       setMail({ to: d.email, subject: data.subject, body: data.body, points: data.points, seen: [...avoid, ...data.points] });
       setStage("email");
     } catch (e) {
@@ -126,7 +153,7 @@ export default function OutreachTool() {
   async function markEmailed() {
     setError("");
     try {
-      await api({ action: "save", record: { store: d.storeName, domain: d.domain, to: mail.to, contactName: d.contactName, subject: mail.subject, reportId } });
+      await api({ action: "save", record: { store: d.storeName, domain: d.domain, to: mail.to, contactName: d.contactName, subject: mail.subject, reportId, quickId, url: d.url || url, category: d.category, location: d.location, extra: d.extra } });
       setStage("saved");
       router.refresh();
     } catch (e) {
@@ -139,6 +166,7 @@ export default function OutreachTool() {
     setD(null);
     setMail(null);
     setReportId("");
+    setQuickId("");
     setError("");
     setStage("start");
   }
@@ -169,7 +197,7 @@ export default function OutreachTool() {
       {d && (
         <>
           <div className="ostep">
-            <span className={`onum${reportId ? " done" : ""}`}>2</span>
+            <span className={`onum${reportId || quickId ? " done" : ""}`}>2</span>
             <b>Check what we found</b>
             <em>Change anything that's wrong before running the check</em>
           </div>
@@ -194,23 +222,24 @@ export default function OutreachTool() {
           </div>
           {d.otherEmails?.length > 0 && <p className="muted small">Other addresses on their site: {d.otherEmails.join(", ")}</p>}
           <label className="ocheck">
-            <input type="checkbox" checked={withLink} onChange={(e) => setWithLink(e.target.checked)} disabled={busy} /> Put the report link in the email (normally off: we ask if they'd like it instead)
+            <input type="checkbox" checked={withLink} onChange={(e) => setWithLink(e.target.checked)} disabled={busy} /> Put the report link in the email (runs the full check, so it costs more. Normally off: we ask if they'd like it instead)
           </label>
 
           <div className="ostep">
-            <span className={`onum${reportId ? " done" : ""}`}>3</span>
+            <span className={`onum${reportId || quickId ? " done" : ""}`}>3</span>
             <b>Run the check</b>
-            <em>About 2 to 3 minutes</em>
+            <em>{withLink ? "Full check: about 2 to 3 minutes" : "Quick check: about 1 minute"}</em>
           </div>
-          {stage === "found" && !reportId && <button onClick={runCheck}>Run check and write email</button>}
+          {stage === "found" && !reportId && !quickId && <button onClick={runCheck}>Run check and write email</button>}
           {stage === "checking" && (
             <>
               <div className="oprog">
-                <i style={{ width: `${Math.min(95, (elapsed / 170) * 100)}%` }} />
+                <i style={{ width: `${Math.min(95, (elapsed / (withLink ? 170 : 70)) * 100)}%` }} />
               </div>
               <p className="muted small">Checking {d.storeName}… {elapsed}s. You can leave this tab open and come back.</p>
             </>
           )}
+          {quickId && !reportId && <p className="muted small">Done. Quick check (4 shopper searches). If they reply, the full check runs from your outreach list.</p>}
           {reportId && (
             <p className="muted small">
               Done. Report:{" "}
@@ -248,7 +277,7 @@ export default function OutreachTool() {
             <CopyButton text={mail.to} label="Copy address" />
             <CopyButton text={mail.subject} label="Copy subject" />
             <CopyButton text={mail.body} label="Copy message" />
-            <button type="button" className="secondary" disabled={busy || stage === "saved"} onClick={() => write(reportId, mail.seen)}>
+            <button type="button" className="secondary" disabled={busy || stage === "saved"} onClick={() => write(reportId ? { reportId } : { quickId }, mail.seen)}>
               {stage === "writing" ? "Writing…" : "Write different points"}
             </button>
             {stage === "saved" ? (

@@ -1784,3 +1784,11 @@ html[data-theme="light"] .ofound { color: #138a55; }
 .otable td.small { overflow-wrap: anywhere; min-width: 170px; max-width: 230px; }
 .otable td:nth-child(2) { white-space: nowrap; }
 .onote { min-width: 110px; }
+/* Owner sign in */
+.wrap.admin-login { max-width: 440px; padding-top: 14vh; text-align: center; }
+.admin-login .logo { display: inline-block; margin-bottom: 22px; }
+.admin-login form { text-align: left; display: grid; gap: 12px; padding: 26px; }
+.admin-login h2 { margin: 0; font-size: 24px; }
+.admin-login p { margin: 0; }
+.admin-login input { width: 100%; font: inherit; }
+.admin-sub { font-size: 13px; color: var(--muted); }

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import AdminLogin from "../components/AdminLogin";
 import { OWNER_COOKIE, isOwner } from "../../lib/limits";
 import { loadStats, loadLog, errorType } from "../../lib/stats";
 import { hasDatabase, databaseInfo, getList, getCount, getJSON, listLength } from "../../lib/store";
@@ -50,7 +50,7 @@ function link(params, changes) {
 
 export default async function Admin({ searchParams }) {
   const jar = await cookies();
-  if (!isOwner(jar.get(OWNER_COOKIE)?.value)) notFound();
+  if (!isOwner(jar.get(OWNER_COOKIE)?.value)) return <AdminLogin />;
 
   const sp = (await searchParams) || {};
   const view = VIEWS.some((v) => v.id === sp.view) ? sp.view : "day";
@@ -164,6 +164,7 @@ export default async function Admin({ searchParams }) {
             Stats
           </a>
           <a href="/admin/outreach">Outreach</a>
+          <a href="/api/owner?logout=1">Sign out</a>
         </nav>
       </header>
 

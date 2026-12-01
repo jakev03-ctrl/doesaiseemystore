@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CopyButton, mailto } from "./OutreachTool";
+import { CopyButton, mailto, runFullCheck } from "./OutreachTool";
 
 async function api(body) {
   const res = await fetch("/api/admin/outreach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -16,6 +16,7 @@ function Row({ rec, onChange, onRemove }) {
   const [note, setNote] = useState(rec.note || "");
   const [follow, setFollow] = useState(null);
   const [err, setErr] = useState("");
+  const [running, setRunning] = useState(0); // seconds, while the full check runs
 
   async function save(changes) {
     setErr("");
@@ -31,10 +32,23 @@ function Row({ rec, onChange, onRemove }) {
 
   async function followUp() {
     setErr("");
+    let t;
     try {
+      // They replied: run the full check now (only for stores that want it), then write their reply.
+      if (!rec.reportId) {
+        const t0 = Date.now();
+        setRunning(1);
+        t = setInterval(() => setRunning(Math.max(1, Math.round((Date.now() - t0) / 1000))), 1000);
+        const reportId = await runFullCheck({ url: rec.url || `https://${rec.domain}`, category: rec.category, location: rec.location, extra: rec.extra });
+        const { record } = await api({ action: "update", id: rec.id, changes: { reportId } });
+        onChange(record);
+      }
       setFollow(await api({ action: "followup", id: rec.id }));
     } catch (e) {
       setErr(e.message);
+    } finally {
+      clearInterval(t);
+      setRunning(0);
     }
   }
 
@@ -58,6 +72,8 @@ function Row({ rec, onChange, onRemove }) {
             <a href={`/report/${rec.reportId}`} target="_blank" rel="noreferrer">
               {rec.reportId}
             </a>
+          ) : rec.quickId ? (
+            <span className="muted small">Quick check</span>
           ) : (
             <span className="muted">–</span>
           )}
@@ -72,9 +88,15 @@ function Row({ rec, onChange, onRemove }) {
           <input className="onote" value={note} placeholder="Add a note" onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (rec.note || "") && save({ note })} />
         </td>
         <td className="oend">
-          {rec.reportId && (
-            <button type="button" className="secondary small-btn" onClick={() => (follow ? setFollow(null) : followUp())}>
-              {follow ? "Close" : "Follow-up"}
+          {(rec.reportId || (rec.category && (rec.url || rec.domain))) && (
+            <button
+              type="button"
+              className="secondary small-btn"
+              disabled={running > 0}
+              title={rec.reportId ? "Their reply, with the full report" : "Runs their full check (about 2 to 3 minutes), then writes their reply"}
+              onClick={() => (follow ? setFollow(null) : followUp())}
+            >
+              {running ? `Checking… ${running}s` : follow ? "Close" : rec.reportId ? "Follow-up" : "Full check + follow-up"}
             </button>
           )}
           <button
