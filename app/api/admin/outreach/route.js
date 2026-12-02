@@ -68,9 +68,9 @@ export async function POST(req) {
         if (!found) return fail("We couldn't find that check. Please run it again.", 404);
         const store = clean(body.store, 80) || found.store || found.shop?.name || found.shop?.domain;
         const avoid = Array.isArray(body.avoid) ? body.avoid.map((p) => clean(p, 400)).slice(0, 6) : [];
-        const { subject, points, costUsd } = await writeFindings(found, { avoid });
+        const { subject, points, labels, costUsd } = await writeFindings(found, { avoid });
         const text = buildEmail({ store, contactName: clean(body.contactName, 40), liked: clean(body.liked, 160), points, reportId, withLink: body.withLink === true });
-        return Response.json({ subject, points, body: text, link: reportId ? reportLink(reportId) : "", costUsd });
+        return Response.json({ subject, points, labels, body: text, link: reportId ? reportLink(reportId) : "", costUsd });
       }
 
       // 3. "Mark as emailed": add it to the outreach list.

@@ -1792,3 +1792,6 @@ html[data-theme="light"] .ofound { color: #138a55; }
 .admin-login p { margin: 0; }
 .admin-login input { width: 100%; font: inherit; }
 .admin-sub { font-size: 13px; color: var(--muted); }
+.opreview { width: 100%; height: 760px; border: 0; border-radius: 12px; margin-top: 12px; background: #eef0f6; }
+.osteps { margin: 12px 0 0; padding-left: 20px; line-height: 1.7; color: var(--soft); }
+.osig .ostep { margin-top: 0; }

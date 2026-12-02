@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import AdminLogin from "../../components/AdminLogin";
 import { OWNER_COOKIE, isOwner } from "../../../lib/limits";
 import { loadList } from "../../../lib/outreach";
-import OutreachTool from "../../components/OutreachTool";
+import OutreachTool, { SignatureCopy } from "../../components/OutreachTool";
 import OutreachList from "../../components/OutreachList";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +39,11 @@ export default async function Outreach() {
       </div>
       <p className="muted">Every store you've contacted. Tick when they reply, and use Follow-up to send their full report.</p>
       <OutreachList initial={list} />
+
+      <div className="admin-head">
+        <h2>Email signature</h2>
+      </div>
+      <SignatureCopy />
     </main>
   );
 }

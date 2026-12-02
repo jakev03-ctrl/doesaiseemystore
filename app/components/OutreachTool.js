@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { emailHtml, signatureHtml, copyRich } from "../../lib/emailHtml";
 
 async function api(body) {
   const res = await fetch("/api/admin/outreach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -50,6 +51,25 @@ export function mailto(to, subject, body) {
   return `mailto:${encodeURIComponent(to || "")}?subject=${encodeURIComponent(subject || "")}&body=${encodeURIComponent(String(body || "").replace(/\n/g, "\r\n"))}`;
 }
 
+// Copies the colourful version (colours and logo come with it when pasted into Zoho).
+export function CopyColourful({ html, plain, label = "Copy colourful email" }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await copyRich(html, plain);
+          setDone(true);
+          setTimeout(() => setDone(false), 1800);
+        } catch {}
+      }}
+    >
+      {done ? "Copied: paste it into Zoho" : label}
+    </button>
+  );
+}
+
 export function CopyButton({ text, label }) {
   const [done, setDone] = useState(false);
   return (
@@ -91,7 +111,8 @@ export default function OutreachTool() {
   const [reportId, setReportId] = useState("");
   const [quickId, setQuickId] = useState("");
   const [elapsed, setElapsed] = useState(0);
-  const [mail, setMail] = useState(null); // { to, subject, body, points }
+  const [mail, setMail] = useState(null); // { to, subject, body, points, labels }
+  const [preview, setPreview] = useState(false);
   const timer = useRef(null);
 
   useEffect(() => () => clearInterval(timer.current), []);
@@ -142,7 +163,7 @@ export default function OutreachTool() {
     setStage("writing");
     try {
       const data = await api({ action: "write", ...ids, store: d.storeName, contactName: d.contactName, liked: d.liked, withLink, avoid });
-      setMail({ to: d.email, subject: data.subject, body: data.body, points: data.points, seen: [...avoid, ...data.points] });
+      setMail({ to: d.email, subject: data.subject, body: data.body, points: data.points, labels: data.labels || [], seen: [...avoid, ...data.points] });
       setStage("email");
     } catch (e) {
       setError(e.message);
@@ -271,8 +292,12 @@ export default function OutreachTool() {
             <textarea rows={22} value={mail.body} onChange={(e) => setMail({ ...mail, body: e.target.value })} />
           </div>
           <div className="oacts">
-            <a className="button" href={mailto(mail.to, mail.subject, mail.body)}>
-              Open in email
+            <CopyColourful html={emailHtml(mail.body, mail.labels)} plain={mail.body} />
+            <button type="button" className="secondary" onClick={() => setPreview(!preview)}>
+              {preview ? "Hide preview" : "Preview colourful version"}
+            </button>
+            <a className="button secondary" href={mailto(mail.to, mail.subject, mail.body)}>
+              Open in email (plain)
             </a>
             <CopyButton text={mail.to} label="Copy address" />
             <CopyButton text={mail.subject} label="Copy subject" />
@@ -290,11 +315,43 @@ export default function OutreachTool() {
               </button>
             )}
           </div>
+          {preview && <iframe className="opreview" title="Colourful email preview" srcDoc={`<body style="margin:0;padding:16px;background:#eef0f6">${emailHtml(mail.body, mail.labels, { withSignature: true })}</body>`} />}
+          <p className="muted small">
+            To send the colourful version: click <b>Copy colourful email</b>, start a new email in Zoho from hello@, paste it in, and copy the subject and address across. Your Zoho signature adds the logo and sign-off at the bottom.
+          </p>
           {stage === "saved" && <p className="ofound">Added to your outreach list below.</p>}
         </>
       )}
 
       {error && <p className="owarn">{error}</p>}
+    </div>
+  );
+}
+
+// For setting up your Zoho signature once.
+export function SignatureCopy() {
+  const [show, setShow] = useState(false);
+  const plain = "The DoesAISeeMyStore Team\nHelping independent stores get recommended by AI\nwww.doesaiseemystore.com";
+  return (
+    <div className="card outreach osig">
+      <div className="ostep">
+        <b>Your email signature</b>
+        <em>Set it up once in Zoho and it's added to every email</em>
+      </div>
+      <div className="oacts">
+        <CopyColourful html={signatureHtml()} plain={plain} label="Copy signature" />
+        <button type="button" className="secondary" onClick={() => setShow(!show)}>
+          {show ? "Hide" : "How to add it in Zoho"}
+        </button>
+      </div>
+      {show && (
+        <ol className="small osteps">
+          <li>Click <b>Copy signature</b>.</li>
+          <li>In Zoho Mail, click the settings cog (top right), then <b>Signature</b>.</li>
+          <li>Click <b>Add new signature</b>, name it "DoesAISeeMyStore", and paste into the box.</li>
+          <li>Choose it for hello@ (and jake@), set it to be added to new emails and replies, and save.</li>
+        </ol>
+      )}
     </div>
   );
 }
