@@ -317,7 +317,7 @@ export default function OutreachTool() {
           </div>
           {preview && <iframe className="opreview" title="Colourful email preview" srcDoc={`<body style="margin:0;padding:16px;background:#eef0f6">${emailHtml(mail.body, mail.labels, { withSignature: true })}</body>`} />}
           <p className="muted small">
-            To send the colourful version: click <b>Copy colourful email</b>, start a new email in Zoho from hello@, paste it in, and copy the subject and address across. Your Zoho signature adds the logo and sign-off at the bottom.
+            To send the colourful version: click <b>Copy colourful email</b>, start a new email in Zoho from hello@, paste it in, and copy the subject and address across. Your Zoho signature adds your name, logo and links at the bottom.
           </p>
           {stage === "saved" && <p className="ofound">Added to your outreach list below.</p>}
         </>
@@ -331,7 +331,7 @@ export default function OutreachTool() {
 // For setting up your Zoho signature once.
 export function SignatureCopy() {
   const [show, setShow] = useState(false);
-  const plain = "The DoesAISeeMyStore Team\nHelping independent stores get recommended by AI\nwww.doesaiseemystore.com";
+  const plain = "Jake\nFounder, DoesAISeeMyStore\nwww.doesaiseemystore.com\nInstagram: @doesaiseemystore · LinkedIn: DoesAISeeMyStore";
   return (
     <div className="card outreach osig">
       <div className="ostep">

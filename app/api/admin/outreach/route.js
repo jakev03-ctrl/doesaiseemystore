@@ -70,7 +70,7 @@ export async function POST(req) {
         const avoid = Array.isArray(body.avoid) ? body.avoid.map((p) => clean(p, 400)).slice(0, 6) : [];
         const { subject, points, labels, costUsd } = await writeFindings(found, { avoid });
         const text = buildEmail({ store, contactName: clean(body.contactName, 40), liked: clean(body.liked, 160), points, reportId, withLink: body.withLink === true });
-        return Response.json({ subject, points, labels, body: text, link: reportId ? reportLink(reportId) : "", costUsd });
+        return Response.json({ subject: `Does AI recommend ${store}?`, points, labels, body: text, link: reportId ? reportLink(reportId) : "", costUsd });
       }
 
       // 3. "Mark as emailed": add it to the outreach list.
