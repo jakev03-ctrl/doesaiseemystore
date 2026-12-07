@@ -19,7 +19,7 @@ export function pendingJob() {
   return null;
 }
 
-export async function waitForJob(job, { signal } = {}) {
+export async function waitForJob(job, { signal, onProgress } = {}) {
   const until = Date.now() + 6 * 60 * 1000;
   while (Date.now() < until) {
     if (signal?.aborted) throw new Error("cancelled");
@@ -34,17 +34,22 @@ export async function waitForJob(job, { signal } = {}) {
       save(null);
       return data.report;
     }
+    if (data?.status === "running" && onProgress) {
+      try {
+        onProgress(data.progress || null);
+      } catch {}
+    }
     if (data?.status === "error" || data?.status === "missing") {
       save(null);
       throw new Error(data.error || "Something went wrong. Please try again.");
     }
-    await sleep(2000);
+    await sleep(1500);
   }
   save(null);
   throw new Error("This check is taking longer than usual. Please try again in a minute.");
 }
 
-export async function runScanJob(details, { remember = true } = {}) {
+export async function runScanJob(details, { remember = true, onProgress } = {}) {
   const res = await fetch("/api/scan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -53,7 +58,7 @@ export async function runScanJob(details, { remember = true } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
   if (!data.job) return data; // a saved result from earlier today comes straight back
-  const job = { job: data.job, at: Date.now(), location: details.location || "" };
+  const job = { job: data.job, at: Date.now(), location: details.location || "", category: details.category || "", mode: details.mode || "mine" };
   if (remember) save(job);
-  return waitForJob(job);
+  return waitForJob(job, { onProgress });
 }

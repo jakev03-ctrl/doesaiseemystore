@@ -75,6 +75,24 @@ async function passesBotCheck(token, ip) {
 }
 
 // Is a background check finished yet? (The browser asks every couple of seconds.)
+// The quick facts shown while a check runs ("What we spotted on your site"). Only plain facts from reading the site.
+function siteSpotted(shop) {
+  if (shop.unreachable) return [{ ok: false, text: "We couldn't open the website, so we'll ask AI about the store by name" }];
+  const n = (shop.products || []).length;
+  const c = shop.checks;
+  const out = [n >= 3 ? { ok: true, count: n, text: n === 1 ? "product found" : "products found" } : { ok: false, text: "Hardly any products we could read" }];
+  if (c) {
+    out.push(c.policies?.delivery ? { ok: true, text: "Delivery info linked from the homepage" } : { ok: false, text: "Delivery info not linked from the homepage" });
+    out.push(c.policies?.returns ? { ok: true, text: "Returns info linked from the homepage" } : { ok: false, text: "Returns info not linked from the homepage" });
+    const blocked = (c.blockedBots || []).length || (c.blockedProducts || []).length;
+    out.push(blocked ? { ok: false, text: "Some AI assistants are blocked from the site" } : { ok: true, text: "AI assistants can read the site" });
+    if (c.productSchema === "none") out.push({ ok: false, text: "No product details set up for AI" });
+    else if (c.productSchema) out.push({ ok: true, text: "Product details set up for AI" });
+    else out.push(c.sitemap?.found ? { ok: true, text: "Sitemap found" } : { ok: false, text: "No sitemap found" });
+  }
+  return out.slice(0, 5);
+}
+
 async function jobStatus(req, jobId) {
   const job = await getJSON(`job:${jobId}`).catch(() => null);
   if (!job) return NextResponse.json({ status: "missing", error: "We couldn't find that check. Please run it again." }, { status: 404 });
@@ -90,7 +108,7 @@ async function jobStatus(req, jobId) {
     const code = job.detail ? ` (Reason: ${job.detail.split(":")[0]})` : "";
     return NextResponse.json({ status: "error", error: owner && job.detail ? `${job.error} (Owner only: ${job.detail})` : `${job.error}${code}` });
   }
-  return NextResponse.json({ status: "running", elapsed: Date.now() - job.startedAt });
+  return NextResponse.json({ status: "running", elapsed: Date.now() - job.startedAt, progress: job.progress || null });
 }
 
 // Set when the AI credit runs out: new checks pause until midnight (UK time).
@@ -214,17 +232,41 @@ export async function POST(req) {
     const jobId = randomBytes(9).toString("base64url");
     await setJSON(`job:${jobId}`, { status: "running", startedAt: Date.now() }, 60 * 60);
 
+    // Progress for the waiting screen: what we spotted on the site, then each search as it finishes.
+    // Saved one after another (never two at once), so the latest always wins.
+    const startedAt = Date.now();
+    const prog = { stage: "site", site: null, total: 0, results: [], them: mode === "rival" };
+    let saving = Promise.resolve();
+    const saveProgress = () => {
+      const snap = JSON.parse(JSON.stringify(prog));
+      saving = saving.then(() => setJSJob(snap)).catch(() => {});
+    };
+    const setJSJob = (snap) => setJSON(`job:${jobId}`, { status: "running", startedAt, progress: snap }, 60 * 60);
+    const onProgress = (x) => {
+      if (x.stage) prog.stage = x.stage;
+      if (x.total) prog.total = x.total;
+      if (x.search) prog.results.push(x.search);
+      saveProgress();
+    };
+
     async function work() {
   const cost = newCost();
   // Even if we can't open the site, the check can still ask AI about the store (and say we couldn't open it).
   const shop = await readShop(url, { allowUnreachable: true });
+  try {
+    prog.site = siteSpotted(shop);
+  } catch {
+    prog.site = [];
+  }
+  prog.stage = "questions";
+  saveProgress();
   // Re-checks of the same store ask the same questions (a fair before and after).
   // v3 search (three phases): its questions are written differently, so older saved sets aren't reused.
   // v6: questions written with the stricter rules (owner details in at most 2, real features only).
   // The location is part of the key: questions written for UK shoppers aren't reused for a check in another country.
   const questionsKey = `questions6:${shop.domain}:${slug(category)}:${mode}${location ? ":" + slug(location) : ""}`;
   const savedQuestions = body.newQuestions === true ? null : await getJSON(questionsKey).catch(() => null);
-  const check = await runCheck(shop, { category, extra, location, customs, them: mode === "rival", savedQuestions }, cost);
+  const check = await runCheck(shop, { category, extra, location, customs, them: mode === "rival", savedQuestions, onProgress }, cost);
   const costUsd = Math.round(cost.usd * 1000) / 1000;
 
   // Out of AI credit: stop here; the error handler pauses checks for the rest of the day.
@@ -309,6 +351,7 @@ export async function POST(req) {
     after(async () => {
       try {
         const { report, remaining } = await work();
+        await saving;
         await setJSON(`job:${jobId}`, { status: "done", reportId: report.id, remaining }, 60 * 60);
         // A check worked, so there's credit again (e.g. after the owner topped up): un-pause.
         await setJSON(PAUSE_KEY, 0, 1).catch(() => {});
@@ -331,6 +374,7 @@ export async function POST(req) {
             : raw && !/api|key|anthropic|openai|json|redis|upstash/i.test(raw)
               ? `${raw} This didn't use up one of your free checks.`
               : "Something went wrong while scanning. Please try again in a minute. This didn't use up one of your free checks.";
+        await saving;
         await setJSON(`job:${jobId}`, { status: "error", error: msg, detail: `${kind.type}: ${raw.slice(0, 200)}` }, 60 * 60);
       } finally {
         await setJSON(lockKey, 0, 1).catch(() => {});

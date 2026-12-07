@@ -12,33 +12,10 @@ import MyQuestions from "./components/MyQuestions";
 import StatsBand from "./components/StatsBand";
 import { loadRecent, saveRecent } from "./components/recent";
 import { runScanJob, pendingJob, waitForJob } from "./components/scanClient";
+import WaitScreen from "./components/WaitScreen";
 
 const BOT_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
-// General progress steps. They never reveal the actual searches being run.
-function progressSteps(location) {
-  return [
-    "Reading your website like AI does…",
-    "Checking your products, delivery and returns pages…",
-    "Seeing what AI can and can't read…",
-    "Searching the web for what it says about you…",
-    location ? `Thinking like a shopper in ${location}…` : "Thinking like a shopper in your market…",
-    "Asking AI what shoppers really ask…",
-    "Seeing whether AI recommends you…",
-    "Seeing who AI recommends instead…",
-    "Writing your fixes…",
-    "Building your report…",
-  ];
-}
-
-const DID_YOU_KNOW = [
-  "Shoppers often go with the first store AI recommends.",
-  "AI reads delivery times and returns policies when choosing who to recommend.",
-  "Clear product details make it easier for AI to recommend you.",
-  "AI assistants compare stores in seconds, not pages of search results.",
-];
-
-const STEP_MS = 13000;
 
 const LOCATIONS = [
   "United Kingdom",
@@ -71,8 +48,12 @@ export default function Home() {
   const [compareTo, setCompareTo] = useState("");
   const [customs, setCustoms] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState(0);
-  const [progress, setProgress] = useState(0);
+  // While a check runs: what the server has done so far, when it started, and the short "ready" moment at the end.
+  const [live, setLive] = useState(null);
+  const [waitStart, setWaitStart] = useState(0);
+  const [finishing, setFinishing] = useState(false);
+  const [waitMode, setWaitMode] = useState("mine");
+  const [waitWhat, setWaitWhat] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [botToken, setBotToken] = useState("");
@@ -107,10 +88,14 @@ export default function Home() {
     const job = pendingJob();
     if (job) {
       setLocation(job.location || "");
+      setLive(null);
+      setWaitStart(job.at || Date.now());
+      setWaitMode(job.mode || "mine");
+      setWaitWhat(job.category || "");
       setLoading(true);
       setTimeout(() => document.getElementById("check")?.scrollIntoView({ behavior: "smooth" }), 300);
-      waitForJob(job)
-        .then(showResult)
+      waitForJob(job, { onProgress: setLive })
+        .then(finishThen)
         .catch((err) => setError(err.message))
         .finally(() => setLoading(false));
     }
@@ -191,28 +176,21 @@ export default function Home() {
     };
   }, []);
 
-  // Progress while scanning.
-  useEffect(() => {
-    if (!loading) return;
-    const steps = progressSteps(location).length;
-    const start = Date.now();
-    setStep(0);
-    setProgress(2);
-    const t = setInterval(() => {
-      const ms = Date.now() - start;
-      setStep(Math.min(steps - 1, Math.floor(ms / STEP_MS)));
-      setProgress(Math.min(95, Math.round(100 * (1 - Math.exp(-ms / 22000)))));
-    }, 250);
-    return () => clearInterval(t);
-  }, [loading, location]);
-
   const toForm = (e) => {
     e?.preventDefault();
     document.getElementById("check")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  // A moment on "Your report is ready" (all blocks shown, bar full) before the report appears.
+  // Skipped for a saved result that came straight back.
+  async function finishThen(data) {
+    setFinishing(true);
+    await new Promise((r) => setTimeout(r, 1600));
+    setFinishing(false);
+    showResult(data);
+  }
+
   function showResult(data) {
-    setProgress(100);
     setResult(data);
     setCachedNote(Boolean(data.cached));
     if (typeof data.remaining === "number") setRemaining(data.remaining);
@@ -225,10 +203,17 @@ export default function Home() {
     setError("");
     setResult(null);
     setCachedNote(false);
+    setLive(null);
+    setFinishing(false);
+    setWaitStart(Date.now());
+    setWaitMode(details.mode || "mine");
+    setWaitWhat(details.category || "");
     setLoading(true);
+    const began = Date.now();
     try {
-      const data = await runScanJob({ ...details, botToken, fresh: Boolean(isFresh) });
-      showResult(data);
+      const data = await runScanJob({ ...details, botToken, fresh: Boolean(isFresh) }, { onProgress: setLive });
+      if (Date.now() - began > 4000) await finishThen(data);
+      else showResult(data);
     } catch (err) {
       setError(err.message);
       if (/free (scan|check)s? left|come back tomorrow|used your free/i.test(err.message)) setRemaining(0);
@@ -292,8 +277,6 @@ export default function Home() {
     toForm();
     runScan(details, true);
   }
-
-  const steps = progressSteps(location);
 
   return (
     <>
@@ -480,22 +463,7 @@ export default function Home() {
             </div>
           )}
 
-          {loading && (
-            <div className="progress" aria-live="polite">
-              <div className="progress-top">
-                <span className="progress-step" key={step}>
-                  {steps[step]}
-                </span>
-                <span className="progress-pct">{progress}%</span>
-              </div>
-              <div className="progress-track">
-                <div className="progress-fill" style={{ width: `${progress}%` }} />
-              </div>
-              <p className="progress-tip">
-                <b>Did you know?</b> {DID_YOU_KNOW[Math.floor(step / 2) % DID_YOU_KNOW.length]}
-              </p>
-            </div>
-          )}
+          {loading && <WaitScreen progress={live} startAt={waitStart} category={waitWhat} them={waitMode === "rival"} finished={finishing} />}
 
           {error && <p className="error">{error}</p>}
 
