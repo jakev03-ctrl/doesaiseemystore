@@ -271,7 +271,7 @@ export default function ReportV3({ report, onRecheck, ownerView = false, clientV
           </div>
         )}
         {report.figures?.productsPricePct != null && (
-          <p className="rv-note"><b>Across the {report.productsRead} products we read:</b> {report.figures.productsPricePct}% show a price AI can read, and {report.figures.productsDetailPct}% list specific details (sizes, materials, ingredients and so on).</p>
+          <p className="rv-note"><b>Across the {report.productsRead} products we read:</b> {report.figures.productsPricePct}% list a price on the page, and {report.figures.productsDetailPct}% list specific details (sizes, materials, ingredients and so on).</p>
         )}
         <h3 className="rv-h3 rv-mt">AI-ready checklist</h3>
         <p className="rv-soft rv-sm">Checked directly on the site, using our AI Shopping Playbook.{s.unchecked ? ` "?" means we couldn't check it (usually our reader's limit, not a fault of ${w.your} site), so it isn't counted.` : ""}</p>
